@@ -10,16 +10,25 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.SAXParser;
+import javax.xml.parsers.SAXParserFactory;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.sax.SAXTransformerFactory;
+import javax.xml.transform.sax.TransformerHandler;
 import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
+import org.xml.sax.Attributes;
+import org.xml.sax.helpers.AttributesImpl;
+import org.xml.sax.helpers.DefaultHandler;
 
 public abstract class FileHandler {
+    static final String[] XML_FIELDS = {"id", "type", "model", "capacity", "spinSpeed", "releaseDate", "price"};
+
     public abstract List<WashingMachine> read(String path) throws Exception;
 
     public abstract void write(String path, Collection<WashingMachine> items) throws Exception;
@@ -62,8 +71,6 @@ class TxtFile extends FileHandler {
 }
 
 class XmlFile extends FileHandler {
-    private static final String[] NAMES = {"id", "type", "model", "capacity", "spinSpeed", "releaseDate", "price"};
-
     @Override
     public List<WashingMachine> read(String path) throws Exception {
         Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(path));
@@ -74,7 +81,7 @@ class XmlFile extends FileHandler {
             Element element = (Element) nodes.item(i);
             List<String> values = new ArrayList<>();
             
-            for (String name : NAMES) {
+            for (String name : XML_FIELDS) {
                 NodeList children = element.getElementsByTagName(name);
                 values.add(children.getLength() == 0 ? "" : children.item(0).getTextContent());
             }
@@ -94,8 +101,8 @@ class XmlFile extends FileHandler {
             Element machine = doc.createElement("machine");
             root.appendChild(machine);
 
-            for (int i = 0; i < NAMES.length; i++) {
-                Element field = doc.createElement(NAMES[i]);
+            for (int i = 0; i < XML_FIELDS.length; i++) {
+                Element field = doc.createElement(XML_FIELDS[i]);
                 field.setTextContent(values[i]);
                 machine.appendChild(field);
             }
@@ -103,6 +110,89 @@ class XmlFile extends FileHandler {
         Transformer transformer = TransformerFactory.newInstance().newTransformer();
         transformer.setOutputProperty(OutputKeys.INDENT, "yes");
         transformer.transform(new DOMSource(doc), new StreamResult(new File(path)));
+    }
+}
+
+class SaxXmlFile extends FileHandler {
+    @Override
+    public List<WashingMachine> read(String path) throws Exception {
+        SAXParser parser = SAXParserFactory.newInstance().newSAXParser();
+        MachineHandler handler = new MachineHandler();
+        parser.parse(new File(path), handler);
+        return parseLines(handler.lines);
+    }
+
+    @Override
+    public void write(String path, Collection<WashingMachine> items) throws Exception {
+        SAXTransformerFactory factory = (SAXTransformerFactory) SAXTransformerFactory.newInstance();
+        TransformerHandler handler = factory.newTransformerHandler();
+        handler.getTransformer().setOutputProperty(OutputKeys.INDENT, "yes");
+        handler.getTransformer().setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+        handler.setResult(new StreamResult(new File(path)));
+
+        handler.startDocument();
+        handler.startElement("", "", "machines", new AttributesImpl());
+        for (WashingMachine m : items) {
+            String[] values = m.toLine().split(";", -1);
+            handler.startElement("", "", "machine", new AttributesImpl());
+            for (int i = 0; i < XML_FIELDS.length; i++) {
+                handler.startElement("", "", XML_FIELDS[i], new AttributesImpl());
+                handler.characters(values[i].toCharArray(), 0, values[i].length());
+                handler.endElement("", "", XML_FIELDS[i]);
+            }
+            handler.endElement("", "", "machine");
+        }
+        handler.endElement("", "", "machines");
+        handler.endDocument();
+    }
+
+    private static class MachineHandler extends DefaultHandler {
+        private final List<String> lines = new ArrayList<>();
+        private final String[] values = new String[XML_FIELDS.length];
+        private final StringBuilder text = new StringBuilder();
+        private boolean inMachine;
+        private String field;
+
+        @Override
+        public void startElement(String uri, String localName, String qName, Attributes attributes) {
+            if ("machine".equals(qName)) {
+                inMachine = true;
+                Arrays.fill(values, "");
+            } else if (inMachine) {
+                field = qName;
+                text.setLength(0);
+            }
+        }
+
+        @Override
+        public void characters(char[] ch, int start, int length) {
+            if (inMachine && field != null) {
+                text.append(ch, start, length);
+            }
+        }
+
+        @Override
+        public void endElement(String uri, String localName, String qName) {
+            if ("machine".equals(qName)) {
+                lines.add(String.join(";", values));
+                inMachine = false;
+            } else if (inMachine && qName.equals(field)) {
+                int index = indexOf(qName);
+                if (index >= 0) {
+                    values[index] = text.toString();
+                }
+                field = null;
+            }
+        }
+
+        private int indexOf(String name) {
+            for (int i = 0; i < XML_FIELDS.length; i++) {
+                if (XML_FIELDS[i].equals(name)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
     }
 }
 

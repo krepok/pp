@@ -97,27 +97,15 @@ public class WashingMachine extends Entity {
             throw new IllegalArgumentException("Неверное количество полей");
         }
 
-        try {
-            SimpleDateFormat format = new SimpleDateFormat("dd.MM.yyyy");
-            format.setLenient(false);
-
-            int id = Integer.parseInt(p[0].trim());
-            String type = p[1].trim();
-            String model = p[2].trim();
-            double capacity = Double.parseDouble(p[3].trim());
-            int spinSpeed = Integer.parseInt(p[4].trim());
-            Date date = format.parse(p[5].trim());
-            double price = Double.parseDouble(p[6].trim());
-
-            if (id <= 0 || type.isEmpty() || model.isEmpty() || capacity <= 0 || spinSpeed <= 0 || price < 0) {
-                throw new IllegalArgumentException("Недопустимое значение поля");
-            }
-
-            return new WashingMachine(id, type, model, capacity, spinSpeed, date, price);
-        }
-        catch (NumberFormatException | ParseException e) {
-            throw new IllegalArgumentException("Неверный формат числа или даты");
-        }
+        MachineBuilder builder = new LineMachineBuilder();
+        builder.buildId(p[0]);
+        builder.buildType(p[1]);
+        builder.buildModel(p[2]);
+        builder.buildCapacity(p[3]);
+        builder.buildSpinSpeed(p[4]);
+        builder.buildReleaseDate(p[5]);
+        builder.buildPrice(p[6]);
+        return builder.build();
     }
 
     public String toLine() {
@@ -128,5 +116,118 @@ public class WashingMachine extends Entity {
     @Override
     public String toString() {
         return "{id=" + getId() + ", type=" + type + ", model=" + model + ", capacity=" + capacity + ", spinSpeed=" + spinSpeed + ", releaseDate=" + (releaseDate == null ? "" : new SimpleDateFormat("dd.MM.yyyy").format(releaseDate)) + ", price=" + price + "}";
+    }
+}
+
+abstract class MachineBuilder {
+    public abstract void buildId(String value);
+
+    public abstract void buildType(String value);
+
+    public abstract void buildModel(String value);
+
+    public abstract void buildCapacity(String value);
+
+    public abstract void buildSpinSpeed(String value);
+
+    public abstract void buildReleaseDate(String value);
+
+    public abstract void buildPrice(String value);
+
+    public abstract WashingMachine build();
+}
+
+class LineMachineBuilder extends MachineBuilder {
+    private final WashingMachine machine = new WashingMachine();
+
+    @Override
+    public void buildId(String value) {
+        try {
+            int id = Integer.parseInt(value.trim());
+            if (id <= 0) {
+                throw new IllegalArgumentException("Недопустимое значение поля");
+            }
+            machine.setId(id);
+        }
+        catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Неверный формат числа или даты");
+        }
+    }
+
+    @Override
+    public void buildType(String value) {
+        String type = value.trim();
+        if (type.isEmpty()) {
+            throw new IllegalArgumentException("Недопустимое значение поля");
+        }
+        machine.setType(type);
+    }
+
+    @Override
+    public void buildModel(String value) {
+        String model = value.trim();
+        if (model.isEmpty()) {
+            throw new IllegalArgumentException("Недопустимое значение поля");
+        }
+        machine.setModel(model);
+    }
+
+    @Override
+    public void buildCapacity(String value) {
+        try {
+            double capacity = Double.parseDouble(value.trim());
+            if (capacity <= 0) {
+                throw new IllegalArgumentException("Недопустимое значение поля");
+            }
+            machine.setCapacity(capacity);
+        }
+        catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Неверный формат числа или даты");
+        }
+    }
+
+    @Override
+    public void buildSpinSpeed(String value) {
+        try {
+            int spinSpeed = Integer.parseInt(value.trim());
+            if (spinSpeed <= 0) {
+                throw new IllegalArgumentException("Недопустимое значение поля");
+            }
+            machine.setSpinSpeed(spinSpeed);
+        }
+        catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Неверный формат числа или даты");
+        }
+    }
+
+    @Override
+    public void buildReleaseDate(String value) {
+        try {
+            SimpleDateFormat format = new SimpleDateFormat("dd.MM.yyyy");
+            format.setLenient(false);
+            machine.setReleaseDate(format.parse(value.trim()));
+        }
+        catch (ParseException e) {
+            throw new IllegalArgumentException("Неверный формат числа или даты");
+        }
+    }
+
+    @Override
+    public void buildPrice(String value) {
+        try {
+            double price = Double.parseDouble(value.trim());
+            if (price < 0) {
+                throw new IllegalArgumentException("Недопустимое значение поля");
+            }
+            machine.setPrice(price);
+        }
+        catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Неверный формат числа или даты");
+        }
+    }
+
+    @Override
+    public WashingMachine build() {
+        return machine;
     }
 }
