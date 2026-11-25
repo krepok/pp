@@ -9,6 +9,7 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.crypto.Cipher;
@@ -88,5 +89,47 @@ class Log {
         catch (IOException e) {
             System.out.println(e.getMessage());
         }
+    }
+}
+
+class DataStore {
+    private static final DataStore INSTANCE = new DataStore();
+
+    private Path directory = Path.of("");
+    private boolean connected;
+
+    private DataStore() {
+    }
+
+    public static DataStore getInstance() {
+        return INSTANCE;
+    }
+
+    public void connect() throws IOException {
+        if (!Files.exists(directory.resolve("data.txt"))) {
+            Files.writeString(directory.resolve("data.txt"), "");
+        }
+        connected = true;
+    }
+
+    public boolean isConnected() {
+        return connected;
+    }
+
+    public Path path(String ext) {
+        return directory.resolve("data." + ext);
+    }
+
+    public List<String> readLines(String ext) throws IOException {
+        return Files.readAllLines(path(ext));
+    }
+
+    public void writeLines(String ext, List<String> lines) throws IOException {
+        Files.write(path(ext), lines);
+    }
+
+    void setDirectory(Path directory) {
+        this.directory = directory;
+        connected = false;
     }
 }

@@ -34,12 +34,14 @@ class Menu {
         handlers.put("xml", new XmlFile());
         handlers.put("json", new JsonFile());
         handlers.put("enc", new EncFile(KEY));
+        handlers.put("sax", new SaxXmlFile());
     }
 
     public void run() throws Exception {
         if (!login()) {
             return;
         }
+        DataStore.getInstance().connect();
         load("txt");
         while (true) {
             System.out.println("1 Показать | 2 Добавить | 3 Изменить | 4 Удалить | 5 Сортировать | 6 Загрузить | 7 Сохранить | 8 Архив | 9 Сменить хранилище | 0 Выход");
@@ -50,10 +52,10 @@ class Menu {
                     case "3" -> edit();
                     case "4" -> delete();
                     case "5" -> sort();
-                    case "6" -> load(ask("Формат (txt/xml/json/enc)"));
-                    case "7" -> save(ask("Формат (txt/xml/json/enc)"));
+                    case "6" -> load(ask("Формат (txt/xml/json/enc/sax)"));
+                    case "7" -> save(ask("Формат (txt/xml/json/enc/sax)"));
                     case "8" -> {
-                        Zipper.zip("archive.zip", "data.txt", "data.xml", "data.json", "data.enc", "errors.log");
+                        Zipper.zip("archive.zip", "data.txt", "data.xml", "data.json", "data.enc", "data.sax", "errors.log");
                         System.out.println("Создан archive.zip");
                     }
                     case "9" -> switchStorage();
@@ -158,7 +160,7 @@ class Menu {
             return;
         }
         try {
-            List<WashingMachine> items = handler.read("data." + ext);
+            List<WashingMachine> items = handler.read(DataStore.getInstance().path(ext).toString());
             storage.clear();
             for (WashingMachine m : items) {
                 if (!storage.add(m)) {
@@ -178,7 +180,7 @@ class Menu {
             return;
         }
         try {
-            handler.write("data." + ext, storage.getAll());
+            handler.write(DataStore.getInstance().path(ext).toString(), storage.getAll());
         }
         catch (Exception e) {
             System.out.println("Ошибка записи: " + e.getMessage());
