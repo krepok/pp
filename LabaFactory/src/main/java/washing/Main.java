@@ -10,8 +10,12 @@ import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        Menu menu = new Menu(new ListStorage(), new MapStorage());
-        menu.run();
+        if (args.length > 0 && "--console".equals(args[0])) {
+            Menu menu = new Menu(new ListStorage(), new MapStorage());
+            menu.run();
+        } else {
+            GuiApp.start();
+        }
     }
 }
 
